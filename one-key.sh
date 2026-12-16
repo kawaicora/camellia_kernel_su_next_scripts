@@ -23,11 +23,11 @@ export BASE="${BASE:-$HOME/camellia-build}"
 export PROXY="${PROXY:-http://10.0.0.2:7890}"
 export JOBS="${JOBS:-28}"
 
-# Pre-flight checks (apt packages themselves are installed by build.sh [1/9]).
-for bin in git; do
+# Pre-flight: missing base tools are installed by build.sh [1/9] via apt, so
+# this only warns instead of aborting on a fresh Ubuntu.
+for bin in git curl zip; do
   if ! command -v "$bin" >/dev/null 2>&1; then
-    echo "! required command not found: $bin" >&2
-    exit 1
+    echo "~ $bin not found; will be installed by the apt step"
   fi
 done
 

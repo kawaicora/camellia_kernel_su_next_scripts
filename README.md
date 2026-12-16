@@ -1,6 +1,6 @@
 # camellia_kernel_su_next_scripts
 
-LineageOS 24.0（Android 17，内核 4.14.357）+ KernelSU-Next legacy，面向
+LineageOS 24.0（Android 17，内核 4.14.357）+ KernelSU-Next（`tag340`，钉 `v3.4.0-legacy` tag，uapi 4），面向
 **M2103K19C（camellia / camellian，MT6833，aarch64）** 的可复现编译打包脚本。
 
 - WiFi / 蓝牙 / connfem 驱动**内置进 vmlinux**，不携带独立 `.ko`。
@@ -90,14 +90,14 @@ bash one-key.sh /path/to/build
 
 | 文件 | 说明 |
 |---|---|
-| `camellia-camellian-KSU-Next-legacy-AnyKernel3.zip` | **可刷 AK3 包（默认命名）**：内置 `Image.gz` + 管理器 APK + 部署脚本，无 `.ko` |
+| `camellia-camellian-KSU-Next-tag340-AnyKernel3.zip` | **可刷 AK3 包（默认命名）**：内置 `Image.gz` + 管理器 APK + 部署脚本，无 `.ko` |
 | `KernelSU_Next_v3.4.0_33294-release.apk` | 管理器 APK（已同时作为系统应用打进 zip） |
 | `SHA256SUMS.txt` | zip 与 APK 的 SHA256 校验和 |
 
 zip 默认名在 `pack_ak3.sh` 中定义：
 
 ```
-camellia-camellian-KSU-Next-legacy-AnyKernel3.zip
+camellia-camellian-KSU-Next-tag340-AnyKernel3.zip
 ```
 
 ## 5. 仓库与固定分支
@@ -109,7 +109,7 @@ camellia-camellian-KSU-Next-legacy-AnyKernel3.zip
 | 内核 | `kawaicora/android_kernel_xiaomi_camellia` | `lineage-24.0` |
 | Connectivity modules | `kawaicora/android_kernel_modules_xiaomi_camellia` | `lineage-24.0` |
 | Device tree | `cristidclxvi/android_device_xiaomi_camellia`（只读，无改动） | `lineage-24.0` |
-| KernelSU-Next | `kawaicora/KernelSU-Next` | `legacy` |
+| KernelSU-Next | `kawaicora/KernelSU-Next` | `tag340`（基于 `v3.4.0-legacy` tag） |
 | AnyKernel3 | `osm0sis/AnyKernel3` | `master` |
 
 ### fork 分支内承载的改动（脚本不再重复施加）
@@ -121,7 +121,7 @@ camellia-camellian-KSU-Next-legacy-AnyKernel3.zip
   - `fs/internal.h`、`fs/namespace.c`、`include/linux/seccomp.h`：4.14 umount / seccomp backport
 - **Modules `lineage-24.0`**
   - BT wmt Makefile 内置分支；`stp_uart.c` / `gl_kal.c` 符号去冲突（降 `static`）；connfem Kbuild 内置分支
-- **KernelSU-Next `legacy`**
+- **KernelSU-Next `tag340`**（基线钉 `v3.4.0-legacy` tag，uapi 4，与 33294 管理器配套；不跟随分支顶端超前提交）
   - `core/init.c`：禁用 `ksu_adb_root_init()/exit()`。adb_root handler 在 execve 原子上下文
     调用可睡眠的 `kern_path()`，在本 4.14 树上触发 “scheduling while atomic” 导致重启（bootloop）。
     禁用后 `su` root 仍可用；adbd 不被 KSU 预先 root。
@@ -153,14 +153,16 @@ camellia-camellian-KSU-Next-legacy-AnyKernel3.zip
 
 ## 8. 刷机与验证（编译产物生成之后）
 
-1. 编译完成后取 `dist/camellia-camellian-KSU-Next-legacy-AnyKernel3.zip`。
+1. 编译完成后取 `dist/camellia-camellian-KSU-Next-tag340-AnyKernel3.zip`。
 2. 在已解锁 BL、当前为 A/B 设备的机上，通过 recovery sideload 或 AK3 刷入当前槽位。
 3. 首启后核对：`uname -a` 内核版本、KSU 管理器状态、WiFi 联网、蓝牙鼠标可用、无 bootloop。
 
 ## 9. 注意事项 / 排错
 
-- **版本号匹配**：`KSU_VERSION_OVERRIDE=33294` 必须与打包的管理器 APK versionCode 一致；
-  否则管理器会拒绝内核。新 legacy 按提交数算出的版本会漂移，因此固定覆盖。
+- **版本 / uapi 匹配**：`tag340` 钉在 `v3.4.0-legacy` tag（uapi 4），与打包的 33294 管理器配套；
+  `KSU_VERSION_OVERRIDE=33294` 必须与 APK versionCode 一致，否则管理器会拒绝内核。
+  不要跟随 `legacy` 分支顶端——其后合入的 preinit 提交把 uapi 抬到 6，旧管理器握手会判“版本过低”。
+  按提交数算出的版本会漂移，因此固定覆盖。
 - **代理**：拉取 GitHub / AOSP 走 `PROXY`；直连环境可置空 `PROXY=`。
 - **sudo**：仅装 apt 包阶段需要；密码用 `SUDO_PASS` 传入，不在脚本里写死到全局。
 - **不支持独立 `.ko` 路线**：`pack_ak3.sh` 在校验 `BUILTIN=1`，非内置模式直接报错退出。

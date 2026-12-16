@@ -28,6 +28,14 @@ export https_proxy="$PROXY" http_proxy="$PROXY" HTTPS_PROXY="$PROXY" HTTP_PROXY=
 mkdir -p "$BASE"
 cd "$BASE"
 
+# Wipe previous build outputs and stale kernel objects before fetching.
+# Source checkouts (.git) are kept to avoid a full re-clone; only dist packages
+# and the kernel out/ tree are removed. Set CLEAN=0 to keep the previous tree.
+if [ "${CLEAN:-1}" = "1" ]; then
+  echo "[0/9] clean previous build outputs"
+  rm -rf "$BASE/dist" "$BASE/kernel/out"
+fi
+
 ssudo() { echo "${SUDO_PASS:-jinmo-admin}" | sudo -S -p '' "$@"; }
 
 # clone_or_fetch <dir> <url> <branch>
@@ -42,18 +50,21 @@ clone_or_fetch() {
 }
 
 echo "[1/9] apt dependencies"
-PKGS="git make gcc flex bison bc cpio zip unzip python3 libssl-dev libc6-dev device-tree-compiler xz-utils"
-if ! dpkg -s libssl-dev >/dev/null 2>&1 || ! dpkg -s device-tree-compiler >/dev/null 2>&1; then
-  ssudo apt-get update
-  ssudo apt-get install -y $PKGS
-else
-  echo "      already present, skip apt install"
-fi
+PKGS="git make gcc flex bison bc cpio zip unzip curl python3 python3-dev \
+      libssl-dev libc6-dev device-tree-compiler xz-utils"
+# Idempotent: apt skips packages already installed. On a fresh Ubuntu this
+# pulls every missing build requirement before any clone/compile runs.
+ssudo apt-get update
+ssudo apt-get install -y $PKGS
 
 echo "[2/9] fetch sources at pinned branches"
 clone_or_fetch "$BASE/kernel"  "$REPO_KERNEL"  "$BRANCH_KERNEL"
 clone_or_fetch "$BASE/modules" "$REPO_MODULES" "$BRANCH_MODULES"
-clone_or_fetch "$BASE/device"  "$REPO_DEVICE"  "$BRANCH_DEVICE"
+# Device tree is a read-only reference and is NOT used to build Image.gz; skip
+# its clone by default to save space. Set CLONE_DEVICE=1 to fetch it.
+if [ "${CLONE_DEVICE:-0}" = "1" ]; then
+  clone_or_fetch "$BASE/device" "$REPO_DEVICE" "$BRANCH_DEVICE"
+fi
 clone_or_fetch "$BASE/AnyKernel3" "$REPO_AK3"  "$BRANCH_AK3"
 # KernelSU-Next fork lives inside the kernel tree to match the drivers/kernelsu
 # symlink layout used by the KSU Kbuild.
@@ -70,15 +81,34 @@ ln -sfn "$BASE/modules/mediatek/kernel_modules/connectivity" \
         "$BASE/kernel/xiaomi/vendor/mediatek/kernel_modules/connectivity"
 
 echo "[4/9] toolchain"
-if [ ! -x "$BASE/$CLANG_SUBDIR/bin/clang" ]; then
+CLANG_DIR="$BASE/$CLANG_SUBDIR"
+mkdir -p "$(dirname "$CLANG_DIR")"
+if [ ! -x "$CLANG_DIR/bin/clang" ]; then
   if [ -x "$CLANG_REF/bin/clang" ]; then
     echo "      reuse prebuilt clang from $CLANG_REF"
-    cp -a "$CLANG_REF" "$BASE/$CLANG_SUBDIR"
+    rm -rf "$CLANG_DIR"
+    cp -a "$CLANG_REF" "$CLANG_DIR"
   else
-    echo "      clone clang prebuilt"
-    git clone --depth 1 -b "$CLANG_BRANCH" "$CLANG_TREE" "$BASE/clang"
+    echo "      download clang prebuilt from AOSP ($CLANG_BRANCH, sparse: $CLANG_SUBDIR)"
+    TMPCLANG="$BASE/.clang-tmp"
+    rm -rf "$TMPCLANG"
+    # No full checkout: sparse-checkout pulls only the r383902 toolchain dir,
+    # not every prebuilt clang in the AOSP host tree.
+    git clone --depth 1 --no-checkout -b "$CLANG_BRANCH" "$CLANG_TREE" "$TMPCLANG"
+    ( cd "$TMPCLANG" && git sparse-checkout set "$CLANG_SUBDIR" && git checkout -q )
+    if [ -x "$TMPCLANG/$CLANG_SUBDIR/bin/clang" ]; then
+      cp -a "$TMPCLANG/$CLANG_SUBDIR" "$CLANG_DIR"
+    elif [ -x "$TMPCLANG/clang-r383902/bin/clang" ]; then
+      cp -a "$TMPCLANG/clang-r383902" "$CLANG_DIR"
+    else
+      echo "! clang-r383902 toolchain not found in sparse checkout" >&2
+      exit 1
+    fi
+    rm -rf "$TMPCLANG"
   fi
 fi
+[ -x "$CLANG_DIR/bin/clang" ] || { echo "! clang missing after toolchain setup" >&2; exit 1; }
+echo "      clang: $("$CLANG_DIR/bin/clang" --version | head -1)"
 
 echo "[5/9] build environment"
 export ARCH=arm64 SUBARCH=arm64
@@ -108,13 +138,15 @@ make O=out -j"$JOBS" dtbs || true
 
 echo "[8/9] manager APK"
 mkdir -p "$BASE/dist"
-APK="$BASE/dist/KernelSU_Next_v3.4.0_33294-release.apk"
-if [ ! -f "$APK" ]; then
+APK="$BASE/dist/$(basename "$APK_URL")"
+if [ ! -s "$APK" ]; then
+  rm -f "$APK"
   curl -fsSL -o "$APK" "$APK_URL"
 fi
+[ -s "$APK" ] || { echo "! manager APK download failed: $APK_URL" >&2; exit 1; }
 
 echo "[9/9] assemble AK3 flashable zip"
-BUILTIN="$BUILTIN" BASE="$BASE" SCRIPTS="$SCRIPTS" bash "$SCRIPTS/pack_ak3.sh"
+BUILTIN="$BUILTIN" BASE="$BASE" SCRIPTS="$SCRIPTS" APK_FILE="$(basename "$APK")" bash "$SCRIPTS/pack_ak3.sh"
 
 echo ""
 echo "[+] DONE. artifacts under: $BASE/dist"

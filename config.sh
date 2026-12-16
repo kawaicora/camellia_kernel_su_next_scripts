@@ -17,13 +17,15 @@ BRANCH_KERNEL="${BRANCH_KERNEL:-lineage-24.0}"
 REPO_MODULES="${REPO_MODULES:-https://github.com/kawaicora/android_kernel_modules_xiaomi_camellia}"
 BRANCH_MODULES="${BRANCH_MODULES:-lineage-24.0}"
 
-# Device tree (upstream, read-only reference; no local changes)
+# Device tree (upstream, read-only reference; not used to build Image.gz).
+# Skipped by default; set CLONE_DEVICE=1 to fetch it.
 REPO_DEVICE="${REPO_DEVICE:-https://github.com/cristidclxvi/android_device_xiaomi_camellia}"
 BRANCH_DEVICE="${BRANCH_DEVICE:-lineage-24.0}"
 
-# KernelSU-Next fork (legacy baseline; adb_root disabled in this branch)
+# KernelSU-Next fork. tag340 is pinned to the v3.4.0-legacy tag (uapi 4) to
+# match the 33294 manager; adb_root is disabled there to avoid the 4.14 bootloop.
 REPO_KSU="${REPO_KSU:-https://github.com/kawaicora/KernelSU-Next}"
-BRANCH_KSU="${BRANCH_KSU:-legacy}"
+BRANCH_KSU="${BRANCH_KSU:-tag340}"
 
 # AnyKernel3 (upstream)
 REPO_AK3="${REPO_AK3:-https://github.com/osm0sis/AnyKernel3.git}"
