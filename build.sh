@@ -21,7 +21,7 @@ SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPTS/config.sh"
 
 BASE="${1:-${BASE:-$HOME/camellia-build}}"
-CLANG_REF="${CLANG_REF:-$HOME/camellia-kernel/clang/clang-r383902}"
+CLANG_REF="${CLANG_REF:-$HOME/camellia-kernel/clang-r383902}"
 
 export https_proxy="$PROXY" http_proxy="$PROXY" HTTPS_PROXY="$PROXY" HTTP_PROXY="$PROXY"
 

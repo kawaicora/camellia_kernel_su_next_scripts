@@ -34,7 +34,7 @@ BRANCH_AK3="${BRANCH_AK3:-master}"
 # Clang prebuilt toolchain
 CLANG_TREE="${CLANG_TREE:-https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86}"
 CLANG_BRANCH="${CLANG_BRANCH:-android-12.1.0_r27}"
-CLANG_SUBDIR="${CLANG_SUBDIR:-clang/clang-r383902}"
+CLANG_SUBDIR="${CLANG_SUBDIR:-clang-r383902}"
 
 # Manager APK matched to the KSU legacy versionCode 33294
 APK_URL="${APK_URL:-https://github.com/KernelSU-Next/KernelSU-Next/releases/download/v3.4.0/KernelSU_Next_v3.4.0_33294-release.apk}"
