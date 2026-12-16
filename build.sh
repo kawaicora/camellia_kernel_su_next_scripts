@@ -42,7 +42,10 @@ ssudo() { echo "${SUDO_PASS:-jinmo-admin}" | sudo -S -p '' "$@"; }
 clone_or_fetch() {
   local dir="$1" url="$2" branch="$3"
   if [ -d "$dir/.git" ]; then
-    git -C "$dir" fetch origin "$branch"
+    # Explicit refspec so a newly added branch also creates the origin/<branch>
+    # remote-tracking ref; a bare `fetch origin <branch>` leaves it missing and
+    # `checkout -B <branch> origin/<branch>` fails.
+    git -C "$dir" fetch origin "refs/heads/$branch:refs/remotes/origin/$branch"
     git -C "$dir" checkout -B "$branch" "origin/$branch"
   else
     git clone --depth 1 -b "$branch" "$url" "$dir"
